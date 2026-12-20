@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
 
       - name: Run TruffleHog
-        uses: sentenz/actions/trufflehog@17f300051e4d2cc845b94dadfc14ce399bed32ce # 1.8.5
+        uses: sentenz/actions/trufflehog@7c146d1d7ddad30627aeb8eebfa405701f65ba42 # 1.8.7
         with:
           path: ./
           extra-args: --debug

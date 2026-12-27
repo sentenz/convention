@@ -36,16 +36,22 @@ This decision covers new interactive applications with that workflow. Static sit
 1. Decision Drivers
 
     - Declarative
-      > Routes, semantic views, field constraints, and permitted actions have explicit representations that tools can read without running the application.
+      > Tools can read the intended structure, bindings, validation rules, and permitted actions from explicit declarations without executing the application.
 
     - Composable
-      > Screens, controls, and service adapters have defined inputs, outputs, ownership, and rules for composition.
+      > Screens, controls, and adapters have explicit responsibilities, input and output contracts, and dependency boundaries that permit independent changes.
 
     - Deterministic
-      > Given the same initial state, configuration, and ordered events, the application produces the same logical transitions and effect requests.
+      > Equivalent initial state, configuration, and ordered inputs produce the same logical transitions, effect requests, and observable view state after rendering settles.
 
     - Introspectable
-      > Tools can connect routes, component hierarchies, interface contracts, dependencies, and observable runtime state through stable identifiers.
+      > Tools can trace a route through its component hierarchy, contracts, and dependencies to the corresponding runtime state.
+
+    - Verifiable
+      > Static checks and repeatable tests can detect broken contracts, illegal transitions, and deviations from expected user behavior.
+
+    - Web-Native
+      > The application preserves URL navigation, browser history, semantic HTML, keyboard interaction, and assistive technology support through standard web APIs.
 
 ## 3. Decision
 
@@ -53,7 +59,9 @@ This decision covers new interactive applications with that workflow. Static sit
 
 Use Angular Router for navigation, Angular components with semantic HTML templates for screens, and Reactive Forms for structured input. Keep transaction state in a feature-level transition function and [inject service adapters](https://angular.dev/guide/di) at the feature boundary.
 
-The deciding factor is the ability to trace a field from a URL through an explicit form model to a service dependency. Angular supplies conventions for all three and development tools for examining the running application. This reduces the number of project-specific conventions an agent must learn for each form. The selection assumes complex client-side forms recur across screens. Reconsider it if ordinary server-handled forms cover the primary workflows.
+All six drivers apply to the pilot. For recurring client-side forms, prefer the stack that makes a field's validation, ownership, and service dependencies easiest to trace and check. Angular brings together an explicit form tree, strict template checks, and tools for exploring route and injector hierarchies. Vue and SolidJS leave more of the form model to the application. React Router and SvelteKit organize mutations around routes, which is especially useful when the server owns validation.
+
+This recommendation rests on documented capabilities. The pilot in [Implementation](#6-implementation) tests whether an agent can use them to change a field safely. Revisit the selection if server-handled forms cover the primary workflows or the pilot requires maintaining a second copy of the form model.
 
 1. Rationale
 
@@ -67,22 +75,41 @@ The deciding factor is the ability to trace a field from a URL through an explic
       > Apply a pure function `(state, event) → (nextState, effects)` before executing effects. Record responses and other external inputs as ordered events so tests can replay them without network access.
 
     - Introspectable
-      > Use Angular DevTools for interactive diagnosis. Provide agents with a generated application graph and a read-only test interface keyed by the same identifiers.
+      > Use Angular DevTools for interactive diagnosis. Provide agents with a generated application graph and a read-only test interface that returns the active route, component IDs, validation status, and transaction state after each event.
 
-Angular provides the router, form model, component interfaces, and dependency injection. The application supplies the graph, replay semantics, inspection interface, and accessible behavior. Every candidate requires equivalent application-level work.
+    - Verifiable
+      > Enable strict template checking for component bindings. Test transaction rules independently and exercise the complete workflow in a browser.
+
+    - Web-Native
+      > Use real links, labeled form controls, and submit buttons. Manage focus after navigation and announce save results through a status region.
 
 ## 4. Considered
 
-The comparison uses the address workflow throughout. Each row identifies the artifacts available for analysis and where the application must supply additional behavior. The deterministic column identifies the boundary to control during replay. No candidate guarantees reproducible network responses or rendering times.
+The comparison separates capabilities of the UI technology from those of its router, compiler, and tools. Web Components provide a baseline for reusable controls. The application remains responsible for the six acceptance checks in [Implementation](#6-implementation).
 
-| Candidate | Declarative | Composable | Deterministic | Introspectable |
-| --- | --- | --- | --- | --- |
-| Angular | Routes, templates, form groups | Components, outputs, injected services | Isolate async validators and service results | Form tree, router and injector views |
-| Vue with Vue Router | Route records, templates, field bindings | Props, events, composables | Capture async work in composables | Route records and component state, project-defined field graph |
-| React with React Router | Route modules, JSX, forms | Props, nested routes, actions | Record action results and loader revalidation | Route matches and component props, project-defined form model |
-| SvelteKit | File routes, HTML forms, actions | Layouts, pages, components | Replay server action results | Route files and returned action data, explicit client/server correlation |
-| SolidJS with Solid Router | Route definitions, JSX | Components, signals, resources | Control resource resolution order | Route configuration and selected signal values |
-| Web Components | HTML and element attributes | Properties, slots, DOM events | Control lifecycle effects and async updates | DOM and element metadata, application-defined route and state graph |
+**Framework and platform primitives**
+
+| Candidate | Declarative | Composable | Web-Native |
+| --- | --- | --- | --- |
+| Angular | Templates and form groups | Inputs, outputs, injected services | [Native controls and attribute bindings](https://angular.dev/best-practices/a11y) |
+| Vue with Vue Router | Templates and field bindings | Props, events, slots | [Semantic forms and labels](https://vuejs.org/guide/best-practices/accessibility.html) |
+| React with React Router | JSX and route forms | Props, nested routes, actions | [Links render as anchors](https://reactrouter.com/how-to/accessibility) |
+| SvelteKit | File routes and form actions | Layouts, pages, components | HTML form submission without JavaScript and [route announcements](https://svelte.dev/docs/kit/accessibility) |
+| SolidJS with Solid Router | JSX and route definitions | Components, signals, resources | [Anchor-based navigation](https://github.com/solidjs/solid-router) |
+| Web Components | HTML and element attributes | Properties, slots, DOM events | [Form-associated custom elements](https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals) |
+
+**Execution and verification**
+
+The deterministic column identifies inputs the application must control during replay. The other columns identify inspection surfaces and checks available through the stack or its documented testing tools. Interactive developer tools alone cannot supply a stable machine-readable contract.
+
+| Candidate | Deterministic | Introspectable | Verifiable |
+| --- | --- | --- | --- |
+| Angular | Record async validation and service results | Form tree, router and injector views | [Strict template binding checks](https://angular.dev/tools/cli/template-typecheck) |
+| Vue with Vue Router | Record asynchronous results from composables | Route records, component state | [Component tests for props, events, and slots](https://vuejs.org/guide/scaling-up/testing.html) |
+| React with React Router | Capture action results and loader revalidation | Route matches, props, action data | [Route stubs for isolated components](https://reactrouter.com/start/framework/testing) |
+| SvelteKit | Replay server action responses | Route files and returned action data | [Component tests in a browser](https://svelte.dev/docs/svelte/testing) |
+| SolidJS with Solid Router | Control resource resolution order | Route configuration and exposed signal values | [DOM tests with Solid Testing Library](https://docs.solidjs.com/guides/testing) |
+| Web Components | Control lifecycle effects and async updates | DOM, public properties, element metadata | Test browser form validity and event payloads |
 
 ### 4.1. Angular
 
@@ -198,7 +225,7 @@ The comparison uses the address workflow throughout. Each row identifies the art
 
 1. Publish the feature contract.
 
-    Generate a versioned graph from route definitions, form declarations, and explicit feature metadata. The following excerpt describes one screen. Resolve every referenced component, field, event, and adapter during the build.
+    Generate a versioned graph from route definitions, form declarations, and explicit feature metadata. Derive field constraints from the form model so the graph cannot become a second source of validation rules. The following excerpt describes one screen. Resolve every referenced component, field, event, and adapter during the build.
 
     ```json
     {
@@ -209,6 +236,14 @@ The comparison uses the address workflow throughout. Each row identifies the art
       "fields": [{ "id": "city", "required": true }],
       "owner": "AddressPage",
       "actions": { "save": "address.submit", "retry": "address.submit" },
+      "transitions": {
+        "address.submit": {
+          "from": ["editing", "failed"],
+          "requires": "valid",
+          "to": "saving",
+          "effect": "AddressService.save"
+        }
+      },
       "dependencies": ["AddressService.save"]
     }
     ```
@@ -225,13 +260,20 @@ The comparison uses the address workflow throughout. Each row identifies the art
     | Duplicate retry | Saving | 2 | No additional submission |
     | Success | Saved | 2 | Confirmation announced |
 
-3. Verify the end-user experience.
+3. Run the pilot against all six drivers.
 
-    Open the address URL directly and navigate away and back through browser history. Complete the form by keyboard. Confirm that an empty city prevents submission and that its error is associated with the field. Confirm that focus moves to the error summary after a failed save, verify the draft survives retry, and confirm status announcements with a screen reader.
+    Ask an engineering agent to add a required postal code field to the existing address form. Supply the repository, generated graph, and test fixtures. Review the change against the following criteria before extending the convention to other screens.
 
-4. Verify agent discovery in continuous integration.
+    | Driver | Acceptance criterion |
+    | --- | --- |
+    | Declarative | The generated graph includes the new field and its required constraint from source. An unresolved action or effect fails the build. |
+    | Composable | A test mounts the form with a substitute parent, observes its submission event, and makes zero service calls. Only the screen invokes the save adapter. |
+    | Deterministic | Both replays match all five rows, with exactly two save requests in total. Compare the settled view after each event with live networking disabled. |
+    | Introspectable | Starting from the URL, the agent identifies the form, field, owner, and effect through the graph. Snapshot IDs and state match the graph and trace at every step. |
+    | Verifiable | An incompatible component input fails compilation. An empty postal code blocks submission. Removing the duplicate-submit guard causes the replay test to fail. |
+    | Web-Native | Direct navigation and Back/Forward restore the expected screen. Keyboard users can submit and retry. Focus moves to the error summary on failure. A screen reader conveys the field error and save result. |
 
-    Require a test client to discover the state owner and save dependency from the graph. Compare the active route, component IDs, validation status, and transaction state against read-only snapshots after each event. Reject unresolved references, replay mismatches, and production builds that expose the test interface.
+    Automate build, replay, and browser assertions in continuous integration. Reject production builds that expose the test interface. Record the browser and screen reader used for the manual accessibility check and any failures observed.
 
 ## 7. References
 

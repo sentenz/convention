@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-zensical==0.1.0
+zensical==0.1.8
 pymdown-extensions==14.0.1
-pygments==2.21.0
+pygments==2.21.1
 tomli-w==1.2.0
